@@ -1120,7 +1120,7 @@
 </script>
 
 <footer>
-  <div class="wrap"><p>impulseup · Material preparado para Ligga</p></div>
+  <div class="wrap"><p id="iupLgpd" style="font-size:11px;opacity:.7;margin-bottom:6px;">Este material registra acessos (páginas vistas e tempo) apenas para acompanhamento do projeto pela equipe impulseup.</p><p>impulseup · Material preparado para Ligga</p></div>
 </footer>
 
 <script>
@@ -1728,5 +1728,85 @@ ${comparativoSectionHtml}
   });
 </script>
 
+
+<script id="iupTracking">
+(function(){
+  var C = {"webhook": "https://hook.us2.make.com/xyghu1e2ge1nvul453sgishcwj18h8zr", "empresa": "Ligga", "slug": "ligga-sa", "closer": "natalia-baldivia", "deal_id": "65485331993"};
+  try{
+    var qs = new URLSearchParams(location.search);
+    var KI = 'iup_interno', KV = 'iup_visitas_' + C.slug;
+    if (qs.get('interno') === '1') { try{localStorage.setItem(KI,'1')}catch(e){} }
+    var interno = false; try{ interno = localStorage.getItem(KI) === '1' }catch(e){}
+    if (interno) return;
+    var KQ = 'iup_quem_' + C.slug, KID = 'iup_vid_' + C.slug;
+    function lsGet(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }
+    function lsSet(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
+    var quem = {}; try{ quem = JSON.parse(lsGet(KQ) || '{}') || {} }catch(e){ quem = {} }
+    if (qs.get('p')) { quem.nome = qs.get('p').slice(0, 60); quem.origem = 'link'; lsSet(KQ, JSON.stringify(quem)) }
+    var vid = lsGet(KID); if (!vid) { vid = Math.random().toString(36).slice(2, 6).toUpperCase(); lsSet(KID, vid) }
+    var n = (parseInt(lsGet(KV) || '0', 10) || 0) + 1; lsSet(KV, String(n));
+    var inicio = new Date(), t0 = Date.now(), abas = {}, atual = null, desde = Date.now(), enviado = false;
+    function nomeAba(){
+      var p = document.querySelector('.tab-panel.active, .tab-panel[style*="block"]');
+      if (!p) return 'Início';
+      var h = p.querySelector('.section-title'); return h ? h.textContent.trim().split(' — ')[0] : p.id;
+    }
+    function marcar(){
+      var agora = Date.now(), nome = nomeAba();
+      if (atual !== null) abas[atual] = (abas[atual] || 0) + (agora - desde);
+      atual = nome; desde = agora;
+    }
+    function fmt(ms){ var s = Math.round(ms/1000), m = Math.floor(s/60); return m ? (m + 'min ' + ('0'+(s%60)).slice(-2) + 's') : (s + 's'); }
+    function enviar(){
+      if (enviado) return; marcar(); var dur = Date.now() - t0; if (dur < 5000) return; enviado = true;
+      var lista = Object.keys(abas).map(function(k){ return [k, abas[k]] }).filter(function(x){ return x[1] >= 2000 })
+                    .sort(function(a,b){ return b[1]-a[1] });
+      var dados = new URLSearchParams({
+        evento:'visita', empresa:C.empresa, slug:C.slug, closer:C.closer, deal_id:C.deal_id,
+        pessoa: quem.nome || '', cargo: quem.cargo || '', visitante: vid, novo_visitante: n === 1 ? 'sim' : 'nao',
+        visita_n:String(n), inicio:inicio.toISOString(), duracao_seg:String(Math.round(dur/1000)), duracao_txt:fmt(dur),
+        abas_txt: lista.map(function(x){ return x[0] + ' (' + fmt(x[1]) + ')' }).join(', ') || 'Só a página inicial',
+        aba_mais_vista: lista.length ? lista[0][0] : '-',
+        dispositivo: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Celular' : (/iPad|Tablet/i.test(navigator.userAgent) ? 'Tablet' : 'Computador'),
+        url: location.origin + location.pathname, teste: 'false'
+      });
+      try{ navigator.sendBeacon(C.webhook, dados) }catch(e){
+        try{ fetch(C.webhook, {method:'POST', body:dados, keepalive:true, mode:'no-cors'}) }catch(e2){}
+      }
+    }
+    // Pergunta opcional de identificação: uma vez por navegador, depois de 20s ou ao abrir a proposta.
+    var perguntado = !!(quem.nome || quem.pulou), cartao = null;
+    function perguntar(){
+      if (perguntado) return; perguntado = true;
+      cartao = document.createElement('div');
+      cartao.id = 'iupQuem'; cartao.setAttribute('role', 'dialog'); cartao.setAttribute('aria-label', 'Identificação opcional');
+      cartao.innerHTML = '<style>#iupQuem{position:fixed;right:20px;bottom:20px;z-index:9999;width:min(320px,calc(100% - 40px));background:#fff;border:1px solid var(--color-border,#E0E0E0);border-top:4px solid var(--color-primary,#CC0088);border-radius:14px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.12);font-family:Poppins,system-ui,sans-serif;color:var(--color-fg,#0C0C0C)}#iupQuem p{font-size:13.5px;margin:0 0 10px;line-height:1.45}#iupQuem input{width:100%;box-sizing:border-box;border:1px solid var(--color-border,#E0E0E0);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;margin-bottom:8px}#iupQuem .b{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}#iupQuem button{font:inherit;font-size:12.5px;border-radius:8px;padding:7px 12px;cursor:pointer;border:1px solid transparent}#iupQuem .ok{background:var(--color-primary,#CC0088);color:#fff}#iupQuem .no{background:none;color:var(--color-fg-muted,#666)}</style>' +
+        '<p>Para personalizarmos este material, como podemos te chamar?</p>' +
+        '<input id="iupQuemNome" placeholder="Seu nome" maxlength="60" autocomplete="name">' +
+        '<input id="iupQuemCargo" placeholder="Cargo (opcional)" maxlength="60" autocomplete="organization-title">' +
+        '<div class="b"><button type="button" class="no">Pular</button><button type="button" class="ok">Enviar</button></div>';
+      document.body.appendChild(cartao);
+      function fechar(){ if (cartao) { cartao.remove(); cartao = null } }
+      cartao.querySelector('.no').onclick = function(){ quem.pulou = true; lsSet(KQ, JSON.stringify(quem)); fechar() };
+      cartao.querySelector('.ok').onclick = function(){
+        var nm = cartao.querySelector('#iupQuemNome').value.trim();
+        if (!nm) { cartao.querySelector('#iupQuemNome').focus(); return }
+        quem.nome = nm.slice(0, 60); quem.cargo = cartao.querySelector('#iupQuemCargo').value.trim().slice(0, 60);
+        quem.origem = 'formulario'; lsSet(KQ, JSON.stringify(quem));
+        cartao.innerHTML = '<p style="margin:0">Obrigado, ' + nm.split(' ')[0].replace(/[<>&"]/g, '') + '!</p>';
+        setTimeout(fechar, 1800);
+      };
+    }
+    if (!perguntado) {
+      setTimeout(perguntar, 20000);
+      document.addEventListener('click', function(){ setTimeout(function(){ if (/Proposta/i.test(nomeAba())) perguntar() }, 80) }, true);
+    }
+    marcar();
+    document.addEventListener('click', function(){ setTimeout(marcar, 50) }, true);
+    document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') enviar() });
+    window.addEventListener('pagehide', enviar);
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
