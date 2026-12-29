@@ -1728,83 +1728,139 @@ ${comparativoSectionHtml}
   });
 </script>
 
-
 <script id="iupTracking">
 (function(){
-  var C = {"webhook": "https://hook.us2.make.com/xyghu1e2ge1nvul453sgishcwj18h8zr", "empresa": "Ligga", "slug": "ligga-sa", "closer": "natalia-baldivia", "deal_id": "65485331993"};
+  var C = {"webhook": "https://hook.us2.make.com/xyghu1e2ge1nvul453sgishcwj18h8zr", "empresa": "Ligga", "slug": "ligga-sa", "closer": "natalia-baldivia", "deal_id": "65485331993", "dominios": ["ligga.com.br"]};
   try{
+    var LIVRES = ['gmail.com','googlemail.com','hotmail.com','hotmail.com.br','outlook.com','outlook.com.br','live.com','msn.com',
+      'yahoo.com','yahoo.com.br','ymail.com','icloud.com','me.com','mac.com','uol.com.br','bol.com.br','terra.com.br','ig.com.br',
+      'protonmail.com','proton.me','aol.com','zoho.com','gmx.com'];
+    var INTERNOS = ['impulseup.com','impulseup.com.br','impulse.net.br'];
     var qs = new URLSearchParams(location.search);
-    var KI = 'iup_interno', KV = 'iup_visitas_' + C.slug;
-    if (qs.get('interno') === '1') { try{localStorage.setItem(KI,'1')}catch(e){} }
-    var interno = false; try{ interno = localStorage.getItem(KI) === '1' }catch(e){}
-    if (interno) return;
-    var KQ = 'iup_quem_' + C.slug, KID = 'iup_vid_' + C.slug;
+    var KI = 'iup_interno', KE = 'iup_email', KV = 'iup_visitas_' + C.slug;
     function lsGet(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }
     function lsSet(k,v){ try{ localStorage.setItem(k,v) }catch(e){} }
-    var quem = {}; try{ quem = JSON.parse(lsGet(KQ) || '{}') || {} }catch(e){ quem = {} }
-    if (qs.get('p')) { quem.nome = qs.get('p').slice(0, 60); quem.origem = 'link'; lsSet(KQ, JSON.stringify(quem)) }
-    var vid = lsGet(KID); if (!vid) { vid = Math.random().toString(36).slice(2, 6).toUpperCase(); lsSet(KID, vid) }
-    var n = (parseInt(lsGet(KV) || '0', 10) || 0) + 1; lsSet(KV, String(n));
-    var inicio = new Date(), t0 = Date.now(), abas = {}, atual = null, desde = Date.now(), enviado = false;
-    function nomeAba(){
-      var p = document.querySelector('.tab-panel.active, .tab-panel[style*="block"]');
-      if (!p) return 'Início';
-      var h = p.querySelector('.section-title'); return h ? h.textContent.trim().split(' — ')[0] : p.id;
+    function lsDel(k){ try{ localStorage.removeItem(k) }catch(e){} }
+    function dominio(em){ return (em.split('@')[1] || '').toLowerCase() }
+    function aviso(txt){
+      var d = document.createElement('div'); d.textContent = txt;
+      d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10001;background:#0C0C0C;color:#fff;font:13px Poppins,system-ui,sans-serif;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-width:calc(100% - 40px);text-align:center';
+      document.body.appendChild(d); setTimeout(function(){ d.remove() }, 5000);
     }
-    function marcar(){
-      var agora = Date.now(), nome = nomeAba();
-      if (atual !== null) abas[atual] = (abas[atual] || 0) + (agora - desde);
-      atual = nome; desde = agora;
+    function quandoPronto(fn){ if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn) }
+
+    // Reforço: links internos (?interno=1) marcam o navegador; ?interno=0 desfaz (e esquece o e-mail).
+    var modo = qs.get('interno');
+    if (modo === '1' || modo === '0') {
+      if (modo === '1') lsSet(KI, '1'); else { lsDel(KI); lsDel(KE) }
+      try{ qs.delete('interno'); history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs : '') + location.hash) }catch(e){}
+      var msg = modo === '1' ? 'Navegador marcado como interno da impulseup: seus acessos não geram alerta.' : 'Modo interno desligado: o e-mail será pedido de novo.';
+      quandoPronto(function(){ aviso(msg) });
     }
-    function fmt(ms){ var s = Math.round(ms/1000), m = Math.floor(s/60); return m ? (m + 'min ' + ('0'+(s%60)).slice(-2) + 's') : (s + 's'); }
-    function enviar(){
-      if (enviado) return; marcar(); var dur = Date.now() - t0; if (dur < 5000) return; enviado = true;
-      var lista = Object.keys(abas).map(function(k){ return [k, abas[k]] }).filter(function(x){ return x[1] >= 2000 })
-                    .sort(function(a,b){ return b[1]-a[1] });
-      var dados = new URLSearchParams({
-        evento:'visita', empresa:C.empresa, slug:C.slug, closer:C.closer, deal_id:C.deal_id,
-        pessoa: quem.nome || '', cargo: quem.cargo || '', visitante: vid, novo_visitante: n === 1 ? 'sim' : 'nao',
-        visita_n:String(n), inicio:inicio.toISOString(), duracao_seg:String(Math.round(dur/1000)), duracao_txt:fmt(dur),
-        abas_txt: lista.map(function(x){ return x[0] + ' (' + fmt(x[1]) + ')' }).join(', ') || 'Só a página inicial',
-        aba_mais_vista: lista.length ? lista[0][0] : '-',
-        dispositivo: /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Celular' : (/iPad|Tablet/i.test(navigator.userAgent) ? 'Tablet' : 'Computador'),
-        url: location.origin + location.pathname, teste: 'false'
-      });
-      try{ navigator.sendBeacon(C.webhook, dados) }catch(e){
+
+    function iniciarTracking(email){
+      if (lsGet(KI) === '1') return;
+      var dom = dominio(email), RETOMA = 30 * 60 * 1000, KS = 'iup_sessao_' + C.slug;
+      var externo = C.dominios.length && C.dominios.indexOf(dom) === -1;
+      var disp = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'Celular' : (/iPad|Tablet/i.test(navigator.userAgent) ? 'Tablet' : 'Computador');
+      function fmt(ms){ var s = Math.round(ms/1000), m = Math.floor(s/60); return m ? (m + 'min ' + ('0'+(s%60)).slice(-2) + 's') : (s + 's') }
+      function base(ev, st){
+        return { evento: ev, empresa: C.empresa, slug: C.slug, closer: C.closer, deal_id: C.deal_id,
+          pessoa: email, cargo: externo ? ('⚠️ domínio externo: ' + dom) : '', visitante: dom,
+          novo_visitante: st.n === 1 ? 'sim' : 'nao', visita_n: String(st.n), inicio: new Date(st.inicio).toISOString(),
+          dispositivo: disp, url: location.origin + location.pathname, teste: 'false' };
+      }
+      function beacon(obj){
+        var dados = new URLSearchParams(obj);
+        try{ if (navigator.sendBeacon(C.webhook, dados)) return }catch(e){}
         try{ fetch(C.webhook, {method:'POST', body:dados, keepalive:true, mode:'no-cors'}) }catch(e2){}
       }
+      function salvar(st){ lsSet(KS, JSON.stringify(st)) }
+      function ler(){ try{ return JSON.parse(lsGet(KS) || 'null') }catch(e){ return null } }
+      function resumo(st, atrasado){
+        if (st.enviado || st.ms < 5000) return; st.enviado = true; salvar(st);
+        var lista = Object.keys(st.abas).map(function(k){ return [k, st.abas[k]] }).filter(function(x){ return x[1] >= 2000 }).sort(function(a,b){ return b[1]-a[1] });
+        var o = base('visita', st);
+        o.duracao_seg = String(Math.round(st.ms/1000)); o.duracao_txt = fmt(st.ms) + (atrasado ? ' (registrado depois)' : '');
+        o.abas_txt = lista.map(function(x){ return x[0] + ' (' + fmt(x[1]) + ')' }).join(', ') || 'Só a página inicial';
+        o.aba_mais_vista = lista.length ? lista[0][0] : '-';
+        beacon(o);
+      }
+      // Sessão: continua se a pessoa voltar em até 30 min; senão, fecha a anterior (se ficou pendente) e abre outra.
+      var st = ler(), agora = Date.now();
+      if (st && !st.enviado && agora - st.ultimo <= RETOMA) { /* retoma a mesma visita */ }
+      else {
+        if (st && !st.enviado) resumo(st, true);
+        var n = (parseInt(lsGet(KV) || '0', 10) || 0) + 1; lsSet(KV, String(n));
+        st = { inicio: agora, ultimo: agora, ms: 0, abas: {}, n: n, enviado: false };
+        salvar(st);
+        var ab = base('abertura', st); ab.duracao_seg = '0'; ab.duracao_txt = ''; ab.abas_txt = ''; ab.aba_mais_vista = '';
+        beacon(ab);
+      }
+      var atual = null, desde = Date.now(), visivel = document.visibilityState !== 'hidden';
+      function nomeAba(){
+        var p = document.querySelector('.tab-panel.active, .tab-panel[style*="block"]');
+        if (!p) return 'Início';
+        var h = p.querySelector('.section-title'); return h ? h.textContent.trim().split(' — ')[0] : p.id;
+      }
+      function acumular(){
+        var t = Date.now();
+        if (visivel && atual !== null) { var d = t - desde; st.abas[atual] = (st.abas[atual] || 0) + d; st.ms += d }
+        desde = t; st.ultimo = t; salvar(st);
+      }
+      function marcar(){ acumular(); atual = nomeAba() }
+      marcar();
+      document.addEventListener('click', function(){ setTimeout(marcar, 50) }, true);
+      setInterval(function(){ if (visivel) acumular() }, 15000);
+      document.addEventListener('visibilitychange', function(){
+        if (document.visibilityState === 'hidden') { acumular(); visivel = false; return }
+        // Voltou: se passou de 30 min fora, fecha a visita anterior e abre uma nova.
+        var t = Date.now();
+        if (t - st.ultimo > RETOMA) {
+          resumo(st, false);
+          var n2 = (parseInt(lsGet(KV) || '0', 10) || 0) + 1; lsSet(KV, String(n2));
+          st = { inicio: t, ultimo: t, ms: 0, abas: {}, n: n2, enviado: false }; salvar(st);
+          var ab2 = base('abertura', st); ab2.duracao_seg = '0'; ab2.duracao_txt = ''; ab2.abas_txt = ''; ab2.aba_mais_vista = '';
+          beacon(ab2);
+        }
+        visivel = true; desde = t; atual = nomeAba(); st.ultimo = t; salvar(st);
+      });
+      // Fechou a aba ou o navegador: envia o resumo.
+      window.addEventListener('pagehide', function(){ acumular(); resumo(st, false) });
     }
-    // Pergunta opcional de identificação: uma vez por navegador, depois de 20s ou ao abrir a proposta.
-    var perguntado = !!(quem.nome || quem.pulou), cartao = null;
-    function perguntar(){
-      if (perguntado) return; perguntado = true;
-      cartao = document.createElement('div');
-      cartao.id = 'iupQuem'; cartao.setAttribute('role', 'dialog'); cartao.setAttribute('aria-label', 'Identificação opcional');
-      cartao.innerHTML = '<style>#iupQuem{position:fixed;right:20px;bottom:20px;z-index:9999;width:min(320px,calc(100% - 40px));background:#fff;border:1px solid var(--color-border,#E0E0E0);border-top:4px solid var(--color-primary,#CC0088);border-radius:14px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,0,0,.12);font-family:Poppins,system-ui,sans-serif;color:var(--color-fg,#0C0C0C)}#iupQuem p{font-size:13.5px;margin:0 0 10px;line-height:1.45}#iupQuem input{width:100%;box-sizing:border-box;border:1px solid var(--color-border,#E0E0E0);border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;margin-bottom:8px}#iupQuem .b{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}#iupQuem button{font:inherit;font-size:12.5px;border-radius:8px;padding:7px 12px;cursor:pointer;border:1px solid transparent}#iupQuem .ok{background:var(--color-primary,#CC0088);color:#fff}#iupQuem .no{background:none;color:var(--color-fg-muted,#666)}</style>' +
-        '<p>Para personalizarmos este material, como podemos te chamar?</p>' +
-        '<input id="iupQuemNome" placeholder="Seu nome" maxlength="60" autocomplete="name">' +
-        '<input id="iupQuemCargo" placeholder="Cargo (opcional)" maxlength="60" autocomplete="organization-title">' +
-        '<div class="b"><button type="button" class="no">Pular</button><button type="button" class="ok">Enviar</button></div>';
-      document.body.appendChild(cartao);
-      function fechar(){ if (cartao) { cartao.remove(); cartao = null } }
-      cartao.querySelector('.no').onclick = function(){ quem.pulou = true; lsSet(KQ, JSON.stringify(quem)); fechar() };
-      cartao.querySelector('.ok').onclick = function(){
-        var nm = cartao.querySelector('#iupQuemNome').value.trim();
-        if (!nm) { cartao.querySelector('#iupQuemNome').focus(); return }
-        quem.nome = nm.slice(0, 60); quem.cargo = cartao.querySelector('#iupQuemCargo').value.trim().slice(0, 60);
-        quem.origem = 'formulario'; lsSet(KQ, JSON.stringify(quem));
-        cartao.innerHTML = '<p style="margin:0">Obrigado, ' + nm.split(' ')[0].replace(/[<>&"]/g, '') + '!</p>';
-        setTimeout(fechar, 1800);
+
+    function registrar(email){
+      lsSet(KE, email);
+      if (INTERNOS.indexOf(dominio(email)) > -1) { lsSet(KI, '1'); return }
+      iniciarTracking(email);
+    }
+
+    var salvo = lsGet(KE);
+    if (lsGet(KI) === '1') return;
+    if (salvo) { registrar(salvo); return }
+
+    // Tela de acesso: e-mail corporativo obrigatório (sem senha, sem verificação; só identifica a visita).
+    quandoPronto(function(){
+      var logo = document.querySelector('#clientLogoImg, .client-logo');
+      var tela = document.createElement('div'); tela.id = 'iupAcesso'; tela.setAttribute('role', 'dialog'); tela.setAttribute('aria-modal', 'true');
+      tela.innerHTML = '<style>#iupAcesso{position:fixed;inset:0;z-index:10000;background:rgba(12,12,12,.55);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;font-family:Poppins,system-ui,sans-serif}#iupAcesso .c{background:#fff;border-radius:18px;max-width:420px;width:100%;padding:30px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25);border-top:5px solid var(--color-primary,#CC0088);color:var(--color-fg,#0C0C0C)}#iupAcesso .lg{display:flex;align-items:center;gap:12px;margin-bottom:18px}#iupAcesso .lg img{max-height:34px;max-width:130px;object-fit:contain}#iupAcesso h2{font-size:19px;font-weight:700;margin:0 0 6px;line-height:1.3}#iupAcesso p{font-size:13.5px;color:var(--color-fg-muted,#666);margin:0 0 16px;line-height:1.5}#iupAcesso input{width:100%;box-sizing:border-box;border:1px solid var(--color-border,#E0E0E0);border-radius:10px;padding:11px 13px;font:inherit;font-size:14px}#iupAcesso input:focus{outline:2px solid var(--color-primary,#CC0088);outline-offset:1px}#iupAcesso button{width:100%;margin-top:12px;background:var(--color-primary,#CC0088);color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:600;font-size:14px;cursor:pointer}#iupAcesso .er{color:#C0392B;font-size:12.5px;margin-top:8px;min-height:16px}#iupAcesso .lgpd{font-size:11px;margin:14px 0 0;color:#888}</style>' +
+        '<form class="c" novalidate><div class="lg">' + (logo && logo.src ? '<img src="' + logo.src + '" alt="">' : '') + '</div>' +
+        '<h2>Material exclusivo para a equipe da ' + C.empresa.replace(/[<>&"]/g, '') + '</h2>' +
+        '<p>Informe seu e-mail corporativo para acessar.</p>' +
+        '<input type="email" id="iupEmail" placeholder="seu.nome@empresa.com.br" autocomplete="email" required>' +
+        '<div class="er" aria-live="polite"></div><button type="submit">Acessar</button>' +
+        '<p class="lgpd">Usamos seu e-mail apenas para registrar o acesso a este material e acompanhar o projeto com a sua equipe.</p></form>';
+      document.body.appendChild(tela); document.documentElement.style.overflow = 'hidden';
+      var campo = tela.querySelector('#iupEmail'), er = tela.querySelector('.er'); setTimeout(function(){ campo.focus() }, 50);
+      tela.querySelector('form').onsubmit = function(ev){
+        ev.preventDefault();
+        var em = campo.value.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(em)) { er.textContent = 'Digite um e-mail válido.'; return }
+        if (LIVRES.indexOf(dominio(em)) > -1) { er.textContent = 'Use seu e-mail corporativo (não aceitamos e-mails pessoais).'; return }
+        tela.remove(); document.documentElement.style.overflow = '';
+        registrar(em);
       };
-    }
-    if (!perguntado) {
-      setTimeout(perguntar, 20000);
-      document.addEventListener('click', function(){ setTimeout(function(){ if (/Proposta/i.test(nomeAba())) perguntar() }, 80) }, true);
-    }
-    marcar();
-    document.addEventListener('click', function(){ setTimeout(marcar, 50) }, true);
-    document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'hidden') enviar() });
-    window.addEventListener('pagehide', enviar);
+    });
   }catch(e){}
 })();
 </script>
